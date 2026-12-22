@@ -16,7 +16,8 @@ Requirements
 
 3. Add alias for the Tailscale CLI to your shell configuration by entering  the command below into terminal.
 ```bash
-echo 'alias tailscale="/Applications/Tailscale.app/Contents/MacOS/Tailscale"' | sudo tee -a ~/.zshrc
+echo 'alias tailscale="/Applications/Tailscale.app/Contents/MacOS/Tailscale"' >> ~/.zshrc
+source ~/.zshrc
 ```
 Alternatively, you can use `/Applications/Tailscale.app/Contents/MacOS/Tailscale <command>` 
 
