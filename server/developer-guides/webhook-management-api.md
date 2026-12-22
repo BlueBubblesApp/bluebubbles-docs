@@ -75,7 +75,7 @@ An `id` that does not exist currently returns `500`, not an empty list.
 Use `POST /api/v1/webhook` with a JSON body containing:
 
 * `url`: The full HTTP or HTTPS URL that will receive the events. Only use a receiver you control or trust, because events can include message contents and contact details. HTTPS is strongly recommended.
-* `events`: A list of [event keys](#event-keys).
+* `events`: A list of [event keys](rest-api-and-webhooks.md#event-keys).
 
 ```bash
 curl --silent --show-error \
@@ -119,26 +119,6 @@ Server v1.9.11 and later also accept these optional boolean fields in the JSON b
 | `followRedirects` | `false` | Follows redirects returned by the receiver |
 
 To register a receiver on your own network, first enable **Allow API webhooks to reach local network addresses** on the **API & Webhooks** page. New API webhooks then default to `"blockPrivateAddresses": false`. This lets anyone with your server password point webhooks at devices on your network, so leave it off unless you need it.
-
-### Event keys
-
-| Key | Event |
-| --- | --- |
-| `*` | All events |
-| `new-message` | New message |
-| `updated-message` | Message updated (delivered, read, etc.) |
-| `message-send-error` | Message failed to send |
-| `scheduled-message-error` | Scheduled message failed |
-| `group-name-change` | Group renamed |
-| `group-icon-changed`, `group-icon-removed` | Group icon changed or removed |
-| `participant-added`, `participant-removed`, `participant-left` | Group membership changed |
-| `chat-read-status-changed` | Chat marked read or unread |
-| `typing-indicator` | Typing started or stopped |
-| `incoming-facetime`, `ft-call-status-changed` | FaceTime call received or changed |
-| `new-findmy-location` | Find My location updated |
-| `new-server` | Server URL changed |
-| `server-update` | Server update available |
-| `hello-world` | Server's API started (useful for testing) |
 
 ## Delete a webhook
 
