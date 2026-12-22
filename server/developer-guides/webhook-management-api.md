@@ -4,29 +4,33 @@ description: Create, list, and delete BlueBubbles webhooks through the REST API
 
 # Webhook Management API
 
-The webhook management endpoints let you configure a server without using the BlueBubbles desktop interface. They are useful for automated and declarative installations.
+These endpoints let you manage webhooks from a script instead of the BlueBubbles Server app. To manage them by hand, use the **API & Webhooks** page in the server app.
 
-All examples below use these shell variables:
+## Setup
 
-```bash
-export BLUEBUBBLES_URL="https://your-server.example.com"
-IFS= read -r -s BLUEBUBBLES_PASSWORD
-export BLUEBUBBLES_PASSWORD
-BLUEBUBBLES_PASSWORD_QUERY="$(
-  printf '%s' "$BLUEBUBBLES_PASSWORD" |
-    od -An -v -tx1 |
-    tr -d ' \n' |
-    sed 's/../%&/g'
-)"
-```
+The examples use only tools included with macOS. Run each step separately in Terminal, and keep using the same window for the rest of the guide.
 
-Enter the BlueBubbles server password when prompted by `read`. The final command percent-encodes every password byte for safe use in a query string using utilities included with macOS.
+1. Set your server URL, without a trailing slash:
+
+   ```bash
+   BLUEBUBBLES_URL="https://your-server.example.com"
+   ```
+
+2. Run this command, then type or paste your server password and press Return. Nothing is shown as you type:
+
+   ```bash
+   IFS= read -r -s BLUEBUBBLES_PASSWORD
+   ```
+
+3. URL-encode the password so that special characters are sent correctly:
+
+   ```bash
+   BLUEBUBBLES_PASSWORD_QUERY="$(printf '%s' "$BLUEBUBBLES_PASSWORD" | od -An -v -tx1 | tr -d ' \n' | sed 's/../%&/g')"
+   ```
 
 {% hint style="warning" %}
-Webhook management requests authenticate through a query parameter. Use HTTPS, avoid placing the password directly in scripts or shell history, and take care not to copy authenticated request URLs into logs.
+The password is sent in the request URL, and anyone who has it can control your server and read your messages. Use HTTPS, don't save the password in scripts, and don't share or log the full request URLs. Close the Terminal window when you're done to clear these variables.
 {% endhint %}
-
-The examples use `password`, but the `guid` and `token` query parameter aliases also work. Every endpoint is under `/api/v1/webhook`. The pre-encoded query value avoids curl's newer `--url-query` option, so these commands also work with older curl versions bundled with supported macOS releases.
 
 ## List webhooks
 
@@ -64,12 +68,14 @@ curl --silent --show-error \
   "$BLUEBUBBLES_URL/api/v1/webhook?password=$BLUEBUBBLES_PASSWORD_QUERY&id=1"
 ```
 
+An `id` that does not exist currently returns `500`, not an empty list.
+
 ## Create a webhook
 
 Use `POST /api/v1/webhook` with a JSON body containing:
 
-* `url`: An absolute HTTP or HTTPS URL that will receive webhook requests. HTTPS is strongly recommended.
-* `events`: An array of webhook event keys. See [REST API & Webhooks](rest-api-and-webhooks.md#webhooks) for the supported events. Use `*` to subscribe to every event.
+* `url`: The full HTTP or HTTPS URL that will receive the events. Only use a receiver you control or trust, because events can include message contents and contact details. HTTPS is strongly recommended.
+* `events`: A list of [event keys](#event-keys).
 
 ```bash
 curl --silent --show-error \
@@ -100,13 +106,43 @@ The response includes the webhook's generated `id`:
 }
 ```
 
-Webhook URLs are unique. Posting a URL that is already registered returns the existing webhook without changing its event subscriptions. To replace its subscriptions through the REST API, delete the existing webhook and then create it again.
+Webhook URLs are unique. Posting a URL that is already registered returns the existing webhook unchanged. To change its events or options, delete it and create it again.
 
-On server versions with webhook security options, API-created webhooks block private network destinations by default and do not follow redirects. To register a local receiver, first enable **Allow API webhooks to reach local network addresses** in the server's API settings, then include `"blockPrivateAddresses": false` in the JSON body. The optional boolean fields `requireHttps` and `followRedirects` default to `false`. Existing URLs retain their stored settings when registered again.
+### Security options
+
+Server v1.9.11 and later also accept these optional boolean fields in the JSON body, and include them in webhook responses:
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `blockPrivateAddresses` | `true` | Blocks delivery to localhost, your local network, and other non-public addresses |
+| `requireHttps` | `false` | Rejects `http://` URLs |
+| `followRedirects` | `false` | Follows redirects returned by the receiver |
+
+To register a receiver on your own network, first enable **Allow API webhooks to reach local network addresses** on the **API & Webhooks** page. New API webhooks then default to `"blockPrivateAddresses": false`. This lets anyone with your server password point webhooks at devices on your network, so leave it off unless you need it.
+
+### Event keys
+
+| Key | Event |
+| --- | --- |
+| `*` | All events |
+| `new-message` | New message |
+| `updated-message` | Message updated (delivered, read, etc.) |
+| `message-send-error` | Message failed to send |
+| `scheduled-message-error` | Scheduled message failed |
+| `group-name-change` | Group renamed |
+| `group-icon-changed`, `group-icon-removed` | Group icon changed or removed |
+| `participant-added`, `participant-removed`, `participant-left` | Group membership changed |
+| `chat-read-status-changed` | Chat marked read or unread |
+| `typing-indicator` | Typing started or stopped |
+| `incoming-facetime`, `ft-call-status-changed` | FaceTime call received or changed |
+| `new-findmy-location` | Find My location updated |
+| `new-server` | Server URL changed |
+| `server-update` | Server update available |
+| `hello-world` | Server's API started (useful for testing) |
 
 ## Delete a webhook
 
-Use `DELETE /api/v1/webhook/:id`, replacing `:id` with the numeric webhook ID:
+Use `DELETE /api/v1/webhook/:id`. Replace the `1` in this example with the ID of the webhook to delete. This cannot be undone:
 
 ```bash
 curl --silent --show-error \
@@ -123,10 +159,9 @@ A successful deletion returns:
 }
 ```
 
-Deleting an ID that does not exist returns `404`.
-
 ## Troubleshooting
 
-* `400 Bad Request`: Check that `url` is an absolute HTTP or HTTPS URL, the destination satisfies the server's webhook security settings, and every item in `events` is a supported string event key.
-* `401 Unauthorized`: Check that an authentication query parameter is present and matches the server password.
+* `400 Bad Request`: The `url` is invalid or blocked by the [security options](#security-options), or `events` contains an unknown key. The response's `error` field says which.
+* `401 Unauthorized`: The password is missing or incorrect.
 * `404 Not Found`: The webhook ID in a delete request does not exist.
+* `429 Too Many Requests`: Too many incorrect passwords were sent. Wait for the number of seconds in the `Retry-After` response header, then try again.
