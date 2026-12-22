@@ -80,6 +80,8 @@ Alternatively, it is possible to point to the script file you saved. In that cas
 ExecStart=/usr/bin/sh /absolute/path/to/your/script.sh
 ```
 
+By default, VNC and SSH only accept connections from the Linux host. To change this, see [Allow access from your local network](README.md#optional-allow-access-from-your-local-network).
+
 NOTE: If using podman, replace `docker.service` with `podman.service` and the `docker run` command with `podman run`.
 
 &#x20; 3\.  Reload the systemd daemons:

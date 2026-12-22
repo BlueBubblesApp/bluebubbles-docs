@@ -83,6 +83,28 @@ For security, VNC and SSH only accept connections from the Linux host itself, si
 ssh -L 5999:localhost:5999 your-user@your-linux-host
 ```
 
+#### Optional: Allow access from your local network
+
+If you'd rather connect directly from other devices, without the SSH tunnel, remove `127.0.0.1:` from the port options in the commands in steps 3 and 11:
+
+| Access | Default | Open to your network |
+| --- | --- | --- |
+| VNC | `-p 127.0.0.1:5999:5999` | `-p 5999:5999` |
+| SSH (step 11 only) | `-p 127.0.0.1:50922:10022` | `-p 50922:10022` |
+
+Only change the ones you need, and edit each command before you run it. Don't stop the step 3 container to change this partway through, because its generated serial number isn't saved until step 9. You can then connect to your Linux host's IP address on that port.
+
+{% hint style="warning" %}
+Before you open these ports, be aware that:
+
+* Any device that can reach your Linux host can try to log in. Anyone who gets in over VNC can control the VM, including reading and sending your messages.
+* The VNC password is the main protection, so change it from `vncpass` first by editing `data=vncpass` in the command. VNC only uses the first 8 characters.
+* VNC traffic is not encrypted, so others on your network may be able to see your session. SSH traffic is encrypted.
+* Docker can bypass host firewalls such as `ufw`, so a firewall rule may not block these ports.
+
+Only do this on a network you trust. Don't do it on a host with a public IP address, and never forward these ports on your router.
+{% endhint %}
+
 &#x20; 5\.  If presented with a boot loader (a black screen with some icons in the center), select the option `MacOS Base System` to boot into the recover/install menu.
 
 &#x20; 6\.  Before installing, you have to format the drive with APFS for a macOS install. Go into Disk Utility and find your drive. Click "Erase". Fill in the name for the drive that you want, then leave the rest as defaults and click "Erase". Close out of Disk Utility.
