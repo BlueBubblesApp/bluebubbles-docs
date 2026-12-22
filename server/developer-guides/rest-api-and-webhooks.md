@@ -40,13 +40,14 @@ For example: `https://some-url.ngrok.io/api/v1/ping?guid=password`
 
 ## Response Format
 
-JSON API responses use the following envelope. The `data` field is included only when the endpoint returns a value:
+JSON API responses use the following envelope. Fields marked `?` are only included when they apply:
 
 ```
 {
     status: (int) Status Code,
     message: (String) Status Message,
-    data?: (any)
+    data?: (any),
+    metadata?: (object)
 }
 ```
 
@@ -66,9 +67,7 @@ Or in the case of an error:
 
 ## Webhooks
 
-When a subscribed event occurs, the server sends an HTTP `POST` request to the webhook URL with a `Content-Type` of `application/json`.
-
-Webhook requests use this outer envelope:
+When an event you subscribe to occurs, the server sends an HTTP `POST` request to your webhook URL with a JSON body:
 
 ```json
 {
@@ -77,12 +76,20 @@ Webhook requests use this outer envelope:
 }
 ```
 
-* `type` identifies the event. The table below lists the keys available for individual subscriptions; wildcard subscriptions can also receive other events emitted by the server.
-* `data` is the event-specific payload. It can be an object, array, string, or `null`, and may be omitted for events without a payload. Receivers should branch on `type` before decoding it and tolerate missing `data`.
+* `type` is the event's [key](#event-keys).
+* `data` depends on the event. It can be an object, array, string, or `null`, and may be missing. Check `type` before reading it.
+
+To add a webhook, use the **API & Webhooks** page in the server app (see [Simple Web Server for Webhooks](simple-web-server-for-webhooks/README.md)) or the [Webhook Management API](webhook-management-api.md).
+
+Failed deliveries are not retried. Respond quickly and do any slow work afterwards.
+
+{% hint style="warning" %}
+Webhooks can include message contents and contact details, so only send them to a receiver you control or trust, and use HTTPS outside your own network. Requests are not signed, so anyone who can reach your receiver can send it fake events. Don't expose it to the internet without its own protection.
+{% endhint %}
 
 ### Payload examples
 
-A `new-message` event contains a serialized message. The exact fields can vary with the server version, macOS version, message type, and configured payload-size limits, but commonly include:
+A new message. The exact fields vary by server version, macOS version, and message type:
 
 ```json
 {
@@ -102,7 +109,7 @@ A `new-message` event contains a serialized message. The exact fields can vary w
 }
 ```
 
-A typing indicator has a smaller object payload:
+A typing indicator. These are not sent for group chats:
 
 ```json
 {
@@ -114,7 +121,7 @@ A typing indicator has a smaller object payload:
 }
 ```
 
-Some events use a primitive value instead of an object. For example, `new-server` sends the updated server URL:
+A server URL change:
 
 ```json
 {
@@ -125,39 +132,22 @@ Some events use a primitive value instead of an object. For example, `new-server
 
 ### Event keys
 
-The server's [`webhookEventOptions` constant](https://github.com/BlueBubblesApp/bluebubbles-server/blob/development/packages/server/src/server/api/http/constants.ts#L5) is the source of truth for available subscription keys. Compare this table with that constant whenever either list changes.
-
-| Event | Subscription key |
+| Key | Event |
 | --- | --- |
-| All events | `*` |
-| New messages | `new-message` |
-| Message updates | `updated-message` |
-| Message send errors | `message-send-error` |
-| Group name changes | `group-name-change` |
-| Group icon changes | `group-icon-changed` |
-| Group icon removal | `group-icon-removed` |
-| Participant removed | `participant-removed` |
-| Participant added | `participant-added` |
-| Participant left | `participant-left` |
-| Chat read status changes | `chat-read-status-changed` |
-| Typing indicators | `typing-indicator` |
-| Scheduled message errors | `scheduled-message-error` |
-| Server updates | `server-update` |
-| New server URL | `new-server` |
-| Find My location updates | `new-findmy-location` |
-| WebSocket hello world | `hello-world` |
-| Incoming FaceTime call | `incoming-facetime` |
-| FaceTime call status changes (experimental) | `ft-call-status-changed` |
-| iMessage alias removed | `imessage-alias-removed` |
-| Theme backup created | `theme-backup-created` |
-| Theme backup updated | `theme-backup-updated` |
-| Theme backup deleted | `theme-backup-deleted` |
-| Settings backup created | `settings-backup-created` |
-| Settings backup updated | `settings-backup-updated` |
-| Settings backup deleted | `settings-backup-deleted` |
+| `*` | All events |
+| `new-message` | New message |
+| `updated-message` | Message updated (delivered, read, etc.) |
+| `message-send-error` | Message failed to send |
+| `scheduled-message-error` | Scheduled message failed |
+| `group-name-change` | Group renamed |
+| `group-icon-changed`, `group-icon-removed` | Group icon changed or removed |
+| `participant-added`, `participant-removed`, `participant-left` | Group membership changed |
+| `chat-read-status-changed` | Chat marked read or unread |
+| `typing-indicator` | Typing started or stopped |
+| `incoming-facetime`, `ft-call-status-changed` | FaceTime call received or changed |
+| `new-findmy-location` | Find My location updated |
+| `new-server` | Server URL changed |
+| `server-update` | Server update available |
+| `hello-world` | Server's API started (useful for testing) |
 
-Subscribe to `*` to receive every event dispatched by the server, including events that are not available as individual subscription keys. For example, scheduled-message creation, update, deletion, and sent events are delivered to wildcard subscribers; `scheduled-message-deleted` has an array payload, and `scheduled-message-updated` can omit `data`. Wildcard receivers should tolerate unknown event types. Otherwise, select only the event keys your receiver handles.
-
-The current server [emits alias removals](https://github.com/BlueBubblesApp/bluebubbles-server/blob/development/packages/server/src/server/events.ts) as `imessage-aliases-removed`, which differs from the selectable `imessage-alias-removed` key. To receive those events, subscribe to `*` and handle the emitted plural form.
-
-Webhook delivery is best effort. The server does not retry a failed request, so the receiver should respond with a successful status promptly and queue longer-running work for later processing.
+Subscribing to `*` also delivers events that can't be selected individually, such as `scheduled-message-created` and `imessage-aliases-removed`, so ignore any `type` you don't recognize.
