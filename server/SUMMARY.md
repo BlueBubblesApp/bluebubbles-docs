@@ -53,6 +53,7 @@
       * [Monterey VM on AMD Windows](https://lauri-elias.medium.com/macos-monterey-on-ryzen-windows-vmware-16-2ebe377d90b3)
   * [Running BlueBubbles in Docker-OSX](advanced/macos-virtualization/running-bluebubbles-in-docker-osx/README.md)
     * [Configuring BlueBubbles as a Service](advanced/macos-virtualization/running-bluebubbles-in-docker-osx/configuring-bluebubbles-as-a-service.md)
+  * [Running BlueBubbles on UTM](advanced/macos-virtualization/running-bluebubbles-on-utm/README.md)
 * [BYO Proxy Service Guides](advanced/byo-proxy-service-guides/README.md)
   * [Cloudflare with a Custom Domain](advanced/byo-proxy-service-guides/cloudflare-with-a-custom-domain.md)
   * [Caddy & DuckDNS](advanced/byo-proxy-service-guides/caddy-and-duckdns.md)
