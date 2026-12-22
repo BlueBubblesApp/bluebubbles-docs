@@ -50,9 +50,9 @@ ExecStart=/usr/bin/docker run \
   --name bluebubbles \
   --dns=1.1.1.1 \
   --device /dev/kvm \
-  -p 5999:5999 \
+  -p 127.0.0.1:5999:5999 \
   -p 1234:1234 \
-  -p 50922:10022 \
+  -p 127.0.0.1:50922:10022 \
   -v /tmp/.X11-unix:/tmp/.X11-unix \
   -v $PWD/maindisk.qcow2:/image \
   -v $PWD/bootdisk.qcow2:/bootdisk \
@@ -64,7 +64,8 @@ ExecStart=/usr/bin/docker run \
   -e WIDTH=1920 \
   -e HEIGHT=1080 \
   -e NOPICKER=true \
-  sickcodes/docker-osx:naked
+  -e BASESYSTEM_IMAGE=/image \
+  sickcodes/docker-osx@sha256:3a3c82c79bc4e73531f819ccdfa4053b3084efd7c1f645678dbf8b4b3a24369c
 ExecStop=/usr/bin/docker container stop bluebubbles
 
 [Install]
@@ -78,6 +79,8 @@ Alternatively, it is possible to point to the script file you saved. In that cas
 ```bash
 ExecStart=/usr/bin/sh /absolute/path/to/your/script.sh
 ```
+
+By default, VNC and SSH only accept connections from the Linux host. To change this, see [Allow access from your local network](README.md#optional-allow-access-from-your-local-network).
 
 NOTE: If using podman, replace `docker.service` with `podman.service` and the `docker run` command with `podman run`.
 
