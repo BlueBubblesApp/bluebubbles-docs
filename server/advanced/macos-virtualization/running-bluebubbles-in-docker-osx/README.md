@@ -16,11 +16,11 @@ This guide is not for beginners. However, these steps should make it relatively 
 
 This guide is provided with no guarantees or warranty. If you encounter any problems, the community may be able to provide help in the Discord (linked in the header of this page), but we cannot guarantee that this will work for every configuration.
 
-This guide targets macOS Ventura. The pinned bootstrap image below has not been boot-tested for this update.
+This guide was written for and tested with macOS Ventura. Docker-OSX has since removed the images it originally used, and the replacement image below has not been tested from start to finish.
 
 ### Goal
 
-This guide will walk you through setting up BlueBubbles on a macOS VM running in a [Docker-OSX container](https://github.com/sickcodes/Docker-OSX). With the given configuration, your container will be accessible by VNC on port 5999.
+This guide will walk you through setting up BlueBubbles on a macOS VM running in a [Docker-OSX container](https://github.com/sickcodes/Docker-OSX). With the given configuration, your container will be accessible by VNC on port 5999 of the Linux host.
 
 ### Pre-requisites
 
@@ -53,7 +53,7 @@ docker run \
   --name bluebubbles-setup \
   --dns=1.1.1.1 \
   --device /dev/kvm \
-  -p 5999:5999 \
+  -p 127.0.0.1:5999:5999 \
   -v /tmp/.X11-unix:/tmp/.X11-unix \
   -v $PWD/maindisk.qcow2:/image \
   -e IMAGE_PATH="/image" \
@@ -66,14 +66,22 @@ docker run \
   sickcodes/docker-osx@sha256:3a3c82c79bc4e73531f819ccdfa4053b3084efd7c1f645678dbf8b4b3a24369c
 ```
 
-This digest pins the Linux AMD64 image resolved from `sickcodes/docker-osx:latest` on November 13, 2026. Docker-OSX's [Ventura example](https://github.com/sickcodes/Docker-OSX#ventura-13-) uses that image with `SHORTNAME=ventura`. The registry digest and upstream command were checked on that date; the pinned image has not been boot-tested under KVM for this guide. If you update the digest, compare it with the upstream example and verify that it reaches the Ventura installer on a KVM-capable host. The first run takes a while because it downloads the Docker-OSX image and generates a unique serial number and boot disk for your Mac VM.
+This will take a while because it's downloading the image for Docker-OSX and generating a unique serial number and bootdisk for your mac VM.
+
+The long `sha256` value pins the exact image, because Docker-OSX no longer publishes a tag for each macOS version. `SHORTNAME` selects the macOS version to install. It matches Docker-OSX's [Ventura example](https://github.com/sickcodes/Docker-OSX#ventura-13-).
 
 You may see a handful of errors particularly related to ALSA. These can be safely ignored.
 
 NOTE: If using Podman, you can add `--rmi` to also remove the image after setup. However, this flag can be annoying if you need to start/stop this step repeatedly to troubleshoot because it will re-download the image every time
 NOTE: If using Podman as a non-root user, the additional flag `--network slirp4netns:port_handler=slirp4netns` must be added. &#x20;
 
-&#x20;4\.  With your vnc viewer, open a connection to your IP on port 5999. If you're using tigervnc and running this on the same phost, you can use `vncviewer localhost:5999`. The password will be `vncpass` unless you changed it in the command.
+&#x20;4\.  On the Linux host, connect your VNC viewer to port 5999. With tigervnc, run `vncviewer localhost:5999`. The password will be `vncpass` unless you changed it in the command.
+
+For security, VNC and SSH only accept connections from the Linux host itself, since anyone who can open the VM's screen can use your iMessage account. To connect from another computer, run this on that computer first and leave it open, then connect to `localhost:5999` there:
+
+```bash
+ssh -L 5999:localhost:5999 your-user@your-linux-host
+```
 
 &#x20; 5\.  If presented with a boot loader (a black screen with some icons in the center), select the option `MacOS Base System` to boot into the recover/install menu.
 
@@ -95,7 +103,7 @@ This copies the generated bootdisk and serial number information out of the cont
 
 10\.  Shutdown your VM then take down the container.
 
-The `--rm` option removes the stopped container. Docker keeps the downloaded image; if you used Podman with the optional `--rmi` flag, Podman also removes the image unless another container is using it.
+The container is removed automatically because of the `--rm` option. The downloaded image is kept (unless you added `--rmi`), since step 11 uses it again.
 
 ```bash
 docker stop bluebubbles-setup
@@ -109,9 +117,9 @@ docker run \
   --name bluebubbles \
   --dns=1.1.1.1 \
   --device /dev/kvm \
-  -p 5999:5999 \
+  -p 127.0.0.1:5999:5999 \
   -p 1234:1234 \
-  -p 50922:10022 \
+  -p 127.0.0.1:50922:10022 \
   -v /tmp/.X11-unix:/tmp/.X11-unix \
   -v $PWD/maindisk.qcow2:/image \
   -v $PWD/bootdisk.qcow2:/bootdisk \
@@ -123,20 +131,21 @@ docker run \
   -e WIDTH=1920 \
   -e HEIGHT=1080 \
   -e NOPICKER=true \
-  sickcodes/docker-osx:naked
+  -e BASESYSTEM_IMAGE=/image \
+  sickcodes/docker-osx@sha256:3a3c82c79bc4e73531f819ccdfa4053b3084efd7c1f645678dbf8b4b3a24369c
 ```
 
-This new docker run command should cut down on boot time and general overhead.
+This command boots straight into your installed copy of macOS. Setting `BASESYSTEM_IMAGE` stops Docker-OSX from downloading the macOS installer again on every start.
 
 As before, errors related to ALSA can be safely ignored.
 
 It is HIGHLY RECOMMENDED that you replace `$PWD` in the above command (after both `-v` flags) with an absolute path. For example, replace `$PWD/maindisk.qcow2:/image` with `/home/yourname/bluebubbles/maindisk.qcow2:/image`. This allows you to more easily run this script from any working directory (as you may want to do with a systemd service file).
 
-To change the VNC password, change `data=vncpass` to `data=<yourpassword>` in the `EXTRA` environment variable.
+You should also change the VNC password: change `data=vncpass` to `data=<yourpassword>` in the `EXTRA` environment variable. VNC only uses the first 8 characters.
 
 NOTE: As before, if using Podman as a non-root user, the additional flag `--network slirp4netns:port_handler=slirp4netns` must be added.
 
-&#x20; 12\.  Start up the container again (by running the script file you made in step 11). It might take a little while the first time as it pulls down a new container image, but it'll be quicker to boot after this first time. Once it's up, you can connect again with VNC on port 5999 with password `vncpass` (unless you changed it).
+&#x20; 12\.  Start up the container again (by running the script file you made in step 11). Once it's up, you can connect again with VNC on port 5999 with password `vncpass` (unless you changed it).
 
 &#x20; 13\.  [Install BlueBubbles](https://bluebubbles.app/install/)
 
