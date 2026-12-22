@@ -34,6 +34,10 @@ Once full disk access is enabled, proceed to the **Notifications** step. Switch 
 The name of the project does not have to be **BlueBubblesApp** if you already have a project by that name.
 {% endhint %}
 
+{% hint style="warning" %}
+An older version of this guide used `allow read, write: if true;`, which lets anyone read and change your entire Firestore database. If you followed it, open your project's Firestore **Rules** tab and repeat step 6.
+{% endhint %}
+
 1. Click **Create a Project** and enter **BlueBubblesApp** as the name. Disable Google Analytics (why do you want Google spying on you?) and wait for the project to be created.
 2. Open the navigation menu and select **Databases & Storage** > **Firestore**. Depending on which console layout Google shows you, this may instead appear as **Build** > **Firestore Database**.
 3. Click **Create database**. If the project already has a Firestore database, this button is labeled **Add database** instead. On the **Create database** page:
@@ -45,27 +49,24 @@ The name of the project does not have to be **BlueBubblesApp** if you already ha
    * Click **Create**.
 4. If Cloud Firestore glitches and does not show you the database page, simply refresh the page.
 5. In the tabs near the top, click **Rules**
-6. Replace the rules with the following configuration and click **Publish**:
+6. Replace the existing rules with the following, then click **Publish**:
 
-```text
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /server/config {
-      allow read;
-    }
+   ```text
+   rules_version = '2';
+   service cloud.firestore {
+     match /databases/{database}/documents {
+       match /server/config {
+         allow read;
+       }
 
-    match /server/commands {
-      allow write;
-    }
-  }
-}
-```
+       match /server/commands {
+         allow write;
+       }
+     }
+   }
+   ```
 
-The server's [`FCMService.setFirestoreRulesForApp`](https://github.com/BlueBubblesApp/bluebubbles-server/blob/development/packages/server/src/server/services/fcmService/index.ts#L154-L172) implementation is the source of truth for this policy. Compare this block with that implementation whenever either changes.
-
-This permits public reads only from the `server/config` document and public writes only to the `server/commands` document. Requests to unmatched paths are denied by default. The BlueBubbles server uses the Admin SDK with the service account generated below, so its database access bypasses these client security rules. The two listed operations remain public for BlueBubbles clients; this configuration limits their scope but does not add user authentication.
-
+   These are the same rules that the automatic setup installs. Anyone who knows your Firebase project ID can still read your server's URL and request a server restart, which BlueBubbles clients need to do without signing in. All other public access is denied.
 7. Click the gear cog in the top left and click **Project Settings**.
 8. In the tabs near the top, navigate to **Service Accounts**. Generate a new private key and save this locally. **This will download file 1 / 2 needed for the manual setup.**
 9. Next, navigate to the **General** tab.
