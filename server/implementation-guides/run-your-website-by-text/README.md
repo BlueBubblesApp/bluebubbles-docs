@@ -1,30 +1,26 @@
 ---
 description: >-
   Build a website with Claude Code, Codex, or Cursor, host it free on GitHub
-  Pages, and update it by texting your Mac.
+  Pages, and update it by texting yourself.
 ---
 
 # Run Your Website by Text
 
-This guide gives you, or someone you help, a web developer you can text. You build a website with an AI coding agent and put it online. After that, a text that starts with an emoji you choose is a request: the agent does the work, and the answer comes back in the same chat with a private preview. Nothing goes live until it's approved.
+This guide gives you a web developer you can text. You build a website with an AI coding agent and put it online for free. After that, you change it by sending a message **to yourself** in iMessage: the agent does the work, and the answer comes back in that same chat with a private preview. Nothing goes live until you approve it.
 
-It works in a chat you already have. Here, Sam looks after his mom's bakery website, and the server runs on Sam's Mac:
+You don't need a second Apple Account, a website builder subscription, or a control panel.
 
-> **Mom:** Are you still coming on Sunday?
+> **You:** Change the opening hours to 8 to 4 and add this photo to the home page
 >
-> **Mom:** 🛠️ Change the opening hours to 8 to 4 and add this photo to the home page
+> 🤖 On it.
 >
-> **Sam's Mac:** 🤖 On it.
->
-> **Sam's Mac:** 🤖 I updated the opening hours and put your photo under the welcome text.\
+> 🤖 I updated the opening hours and put your photo under the welcome text.\
 > Preview: https://quiet-blue-fox.trycloudflare.com\
-> Text "🛠️ publish" to put it live.
+> Text "publish" to put it live.
 >
-> **Sam:** 🛠️ publish
+> **You:** publish
 >
-> **Sam's Mac:** 🤖 It's live: https://example.com
-
-The question about Sunday is never passed to the agent, because it doesn't start with 🛠️.
+> 🤖 It's live: https://example.com
 
 {% hint style="info" %}
 This guide needs **BlueBubbles Server 2.0 or newer**, which has the MCP server built in. The MCP server is free to use and doesn't need the Private API.
@@ -40,32 +36,28 @@ This guide needs **BlueBubbles Server 2.0 or newer**, which has the MCP server b
 | **BlueBubbles MCP server** | Reads your texts and sends the replies |
 | **`site-texts`** | A small script that connects them, and the part that publishes when you approve |
 
-`site-texts` checks one chat every 10 seconds. When a request arrives, it asks the agent to edit the site, builds it, and texts back a link to the result. The agent only runs when there's a request, so waiting costs nothing.
+`site-texts` checks your chat with yourself every 10 seconds. When you text a request, it asks the agent to edit the site, builds it, and replies there with a link to the result. The agent only runs when you ask for something, so waiting costs nothing.
 
-The agent isn't connected to BlueBubbles itself. A BlueBubbles access token can read **all** of your chats, so the script keeps it and passes along only the requests.
+The agent isn't connected to BlueBubbles itself. A BlueBubbles access token can read **all** of your chats, so the script keeps it and passes along only your requests.
 
 ## Before you start
 
 You need:
 
-* A Mac that stays on, running BlueBubbles Server 2.0 or newer. See [Prevent macOS from Sleeping](../../basic-guides/preventing-macos-from-sleeping.md).
+* A Mac that stays on, running BlueBubbles Server 2.0 or newer and signed in to iMessage with the same Apple Account as your phone. See [Prevent macOS from Sleeping](../../basic-guides/preventing-macos-from-sleeping.md).
 * A free [GitHub](https://github.com/signup) account.
 * An account for one coding agent: Claude Code, Codex, or Cursor. Requests count toward that plan's usage or are billed to it.
 * A domain name, if you want one. Your site also works at `your-username.github.io`.
 
-### Choose a chat
+### Your chat with yourself
 
-Use any one-to-one iMessage chat on the Mac. Group chats aren't supported.
+In Messages on your phone, start a new message to your own phone number or email address and send anything. If you already text yourself, you can use that chat.
 
-| Chat | Good for | Emoji needed? |
-| --- | --- | --- |
-| **A chat you already have**, such as with your mom | Letting someone else ask for changes, and approving them yourself if you want | Yes, so normal conversation is ignored |
-| **A Mac with its own Apple Account** | Texting the Mac like any other contact | No |
-| **Yourself**, when the Mac uses your Apple Account | Running your own site. Your phone may not notify you of replies, because they come from your own account. | Only if you also use that chat for notes |
+A few things to know about it:
 
-In a chat you already have, the replies are sent from your account, so they look like texts from you that start with 🤖. Tell the other person what to expect first.
-
-Use iMessage, not SMS, because the sender of an SMS can be faked.
+* **You may see each text twice.** That's how Messages shows texts to yourself. The script acts on each one only once.
+* **Replies start with 🤖.** They come from your own account, so that's how you tell them apart from your texts. Your phone may not notify you about them, so check the chat after a few minutes.
+* **You can keep using it for notes.** Set a `trigger` emoji, such as 🛠️, in step 6. The script then ignores everything that doesn't start with it.
 
 ## 1. Install the tools
 
@@ -254,7 +246,7 @@ DNS changes and the HTTPS option can each take up to 24 hours. If the page still
 
 ## 5. Turn on the MCP server
 
-If the chat you chose is new, send any text in it first so it exists on the Mac.
+Open Messages on the Mac and check that your chat with yourself is there.
 
 In BlueBubbles on the Mac:
 
@@ -265,7 +257,7 @@ In BlueBubbles on the Mac:
    * **Name:** `Website`
    * **What It May Do:** turn on **View photos and attachments** and **Send messages and reactions**. Leave **Look up contacts** off.
    * **Lifetime:** texting stops working when the token expires, so note the date or choose **Does not expire**.
-   * **Only These Chats:** on, with only the chat you chose. The token then can't text any other chat.
+   * **Only These Chats:** on, with only your chat with yourself. The token then can't text anyone else.
 5. Copy the token. It's shown only once.
 
 ## 6. Set up site-texts
@@ -284,9 +276,7 @@ In BlueBubbles on the Mac:
    {
      "token": "your-access-token",
      "chat": "",
-     "trigger": "🛠️",
-     "from": "anyone",
-     "publishers": "me",
+     "trigger": "",
      "site": "/Users/you/Sites/my-site",
      "url": "https://example.com",
      "agent": "claude",
@@ -298,22 +288,11 @@ In BlueBubbles on the Mac:
    | --- | --- |
    | `token` | The access token from step 5 |
    | `chat` | Leave it empty for now |
-   | `trigger` | The emoji that starts a request. Leave it empty to treat every text as one. |
-   | `from` | Whose texts count as requests: `them` (the other person), `me` (whoever's account is on the Mac), or `anyone` (both of you) |
-   | `publishers` | Who can approve a change: `them`, `me`, or `anyone`. Leave it empty for the same people as `from`. |
+   | `trigger` | Leave it empty to treat every text in the chat as a request. If you also use the chat for notes, enter an emoji, such as `🛠️`, and start each request with it. |
    | `site` | The full path to your website's folder |
    | `url` | Your site's address |
    | `agent` | `claude`, `codex`, or `grok` |
-   | `previewEmail` | Your email address. Opening a preview then asks for a code sent to it. For more than one person, separate the addresses with commas. Leave it empty to skip the code, but then **anyone with the link** can see the preview. |
-
-   Common setups:
-
-   | Chat | `trigger` | `from` | `publishers` |
-   | --- | --- | --- | --- |
-   | With someone else, and you approve | `🛠️` | `anyone` | `me` |
-   | With someone else, and they can approve too | `🛠️` | `anyone` | `anyone` |
-   | The Mac has its own Apple Account | empty | `them` | empty |
-   | Yourself | empty | `me` | empty |
+   | `previewEmail` | Your email address. Opening a preview then asks for a code sent to it. Leave it empty to skip the code, but then **anyone with the link** can see the preview. |
 
    If your server doesn't use port 1234, or uses HTTPS, also add `"server": "http://localhost:1234/api/v2/mcp"` with the right address.
 
@@ -323,11 +302,13 @@ In BlueBubbles on the Mac:
    chmod 600 config.json
    ```
 
-5. List your chats, and copy the ID next to the right one into `chat`:
+5. Send yourself a text, such as "hello website". Then list your chats, and copy the ID next to that text into `chat`:
 
    ```bash
    node site-texts.mjs chats
    ```
+
+   You can have more than one chat with yourself, for example one for your number and one for your email address. Use the one you'll text from your phone.
 
 ## 7. Try it
 
@@ -337,9 +318,9 @@ Start the script:
 node site-texts.mjs
 ```
 
-When it says **Watching for texts**, text a small change, such as "🛠️ Add an exclamation mark to the main heading". Leave out the emoji if you didn't set one. You should get "On it" within about 20 seconds, then a preview link once the agent finishes.
+When it says **Watching for texts**, text yourself a small change, such as "Add an exclamation mark to the main heading". You should get "On it" within about 20 seconds, then a preview link once the agent finishes.
 
-Open the preview. If it looks right, text **🛠️ publish**. Otherwise, text what to change.
+Open the preview. If it looks right, text **publish**. Otherwise, text what to change.
 
 Once that works, press **Ctrl+C** and set it to run in the background whenever you're logged in:
 
@@ -349,7 +330,7 @@ node site-texts.mjs install
 
 ## Everyday use
 
-If you set a trigger, start each of these with it, such as **🛠️ publish**.
+If you set a trigger, start each of these with it, such as "🛠️ publish".
 
 | Text | What happens |
 | --- | --- |
@@ -369,8 +350,7 @@ If you set a trigger, start each of these with it, such as **🛠️ publish**.
 
 ## Staying safe
 
-* **Anyone who can text this chat as one of you can ask for changes,** and publish them if `publishers` allows it. That includes someone holding an unlocked phone. Set `publishers` to `me` if you want the last word.
-* **The emoji isn't a password.** It only separates requests from conversation. `from` and `publishers` decide who can do what.
+* **Only texts sent from your own Apple Account count,** even if you pick the wrong chat by mistake. Someone holding your unlocked phone could still use it.
 * **Keep the token private.** It can read all of your chats, not just this one. If it leaks, click **Revoke** next to it in **Integrations > MCP Server** and create a new one.
 * **The script decides when to publish, not the agent.** The agent is told never to publish, and a normal request doesn't need it to. It still runs on your Mac under your account, so only use an agent you trust there.
 * **Read the preview.** Agents make mistakes, especially with prices, dates, and names.
@@ -381,7 +361,7 @@ The script writes what it's doing to `~/site-texts/site-texts.log` when it runs 
 
 | Problem | What to do |
 | --- | --- |
-| No reply at all | Check that BlueBubbles is running, that the text started with your `trigger`, and that `chat` and `from` match who is texting. Then look at the log. |
+| No reply at all | Check that BlueBubbles is running, that you texted the same chat you put in `chat`, and that the text started with your `trigger` if you set one. Then look at the log. |
 | `BlueBubbles answered HTTP 401` | The token is wrong, expired, or revoked. Create a new one and update `config.json`. |
 | `BlueBubbles answered HTTP 403` | The MCP Server is switched off. |
 | `BlueBubbles answered HTTP 404` | Use `localhost` in the `server` address, and check the port. |
@@ -398,3 +378,7 @@ launchctl bootout gui/$(id -u)/site-texts; rm ~/Library/LaunchAgents/site-texts.
 ```
 
 Then revoke the token in BlueBubbles. Your website stays online.
+
+## Other ways to connect an agent
+
+If you use Claude Code and don't need the script's preview and publish steps, its [iMessage channel](https://code.claude.com/docs/en/channels) also lets you text yourself to reach an open Claude Code session. It's an Anthropic research preview that reads Messages directly instead of using BlueBubbles, and it works only while that session is open.

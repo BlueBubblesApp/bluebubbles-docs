@@ -13,9 +13,9 @@ Keep `config.json` out of your website's folder. It contains your BlueBubbles ac
 {% code title="site-texts.mjs" lineNumbers="true" %}
 ```javascript
 #!/usr/bin/env node
-// site-texts: change your website by texting your Mac.
+// site-texts: change your website by texting yourself.
 //
-//   node site-texts.mjs chats     list your one-to-one chats and their ids
+//   node site-texts.mjs chats     list your newest chats, to find the one with yourself
 //   node site-texts.mjs           watch for texts (Ctrl+C stops it)
 //   node site-texts.mjs install   keep it running in the background, from login
 //
@@ -38,8 +38,6 @@ const config = {
   server: "http://localhost:1234/api/v2/mcp",
   agent: "claude", // "claude", "codex" or "grok"
   trigger: "", // an emoji that marks a text as a request; empty means every text is one
-  from: "them", // whose texts count: "them" (the other person), "me", or "anyone"
-  publishers: "", // who may approve: the same choices; empty means the same as "from"
   previewEmail: "", // only this address can open a preview, with an emailed PIN
   previewUrl: "", // set to use your own tunnel instead of a Cloudflare quick tunnel
   port: 4321,
@@ -102,23 +100,36 @@ async function reply(text) {
   }
 }
 
-const isFrom = (m, who) => who === "anyone" || m.is_from_me === (who === "me");
 const say = (word) => `"${config.trigger ? `${config.trigger} ` : ""}${word}"`;
 const INVISIBLE = "[\\uFE0F\\u200D]"; // an emoji can be sent with or without these
 const TRIGGER = new RegExp(`^${[...config.trigger.replace(/[\uFE0F\u200D]/g, "")]
   .map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + `${INVISIBLE}*`).join("")}`, "u");
 
-/** The requests among some texts, oldest first, without their trigger. */
+/**
+ * The requests among some texts, oldest first, without their trigger.
+ *
+ * Messages can store a text to yourself twice: as sent, and as received. Only the sent copy
+ * counts, so nobody else can give a command even if the wrong chat was chosen, and two
+ * copies made within two seconds of each other are one text.
+ */
 function requestsIn(messages) {
+  const recent = state.recent ?? [];
   const texts = messages
     .map((m) => ({ ...m, text: (m.text ?? "").replaceAll("\uFFFC", "").trim() }))
-    .filter((m) => isFrom(m, config.from) && !m.text.startsWith(MARK.trim()) &&
-      !m.reaction_to && !m.is_unsent && (m.text || m.attachments.length > 0));
+    .filter((m) => m.is_from_me && !m.text.startsWith(MARK.trim()) &&
+      !m.reaction_to && !m.is_unsent && (m.text || m.attachments.length > 0))
+    .filter((m) => {
+      const what = JSON.stringify([m.text, m.attachments.map((a) => [a.name, a.size_bytes])]);
+      const at = Date.parse(m.sent_at);
+      if (recent.some((r) => r.what === what && Math.abs(r.at - at) <= 2000)) return false;
+      recent.push({ what, at });
+      return true;
+    });
+  save({ recent: recent.slice(-20) });
   const marked = texts.filter((m) => TRIGGER.test(m.text));
-  // A photo can arrive as its own text, so it counts when its sender's request came with it.
+  // A photo can arrive as its own text, so it counts when a request came with it.
   return texts
-    .filter((m) => marked.includes(m) ||
-      (!m.text && marked.some((other) => other.is_from_me === m.is_from_me)))
+    .filter((m) => marked.includes(m) || (!m.text && marked.length > 0))
     .map((m) => ({ ...m, text: m.text.replace(TRIGGER, "").trim() }));
 }
 
@@ -250,9 +261,6 @@ async function edit(texts) {
 }
 
 async function publish(message) {
-  if (!isFrom(message, config.publishers || config.from)) {
-    return reply("Someone else has to approve that. Ask them to publish it.");
-  }
   await git("fetch", "origin", "main");
   if ((await drafts()) === 0) return reply("There's nothing new to publish.");
   const { sha, at } = state.preview ?? {};
@@ -372,7 +380,9 @@ async function watch() {
 
 async function listChats() {
   const { chats } = (await tool("list_chats", { limit: 25 })).structuredContent;
-  for (const chat of chats.filter((c) => !c.is_group)) console.log(`${chat.chat_id}\t${chat.name}`);
+  for (const chat of chats.filter((c) => !c.is_group)) {
+    console.log(`${chat.chat_id}   ${JSON.stringify((chat.last_message_preview ?? "").slice(0, 40))}`);
+  }
 }
 
 async function install() {
